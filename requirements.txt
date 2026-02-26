@@ -1,0 +1,7 @@
+pytest>=8.0
+pytest-playwright>=0.4
+pytest-xdist>=3.5
+allure-pytest>=2.13
+python-dotenv>=1.0
+ruff>=0.8
+

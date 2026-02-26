@@ -1,0 +1,45 @@
+# CI: запуск тестов в Docker при push/PR в main или вручную
+name: CI
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t zentist-autotests .
+
+      - name: Lint
+        run: docker run --rm --entrypoint ruff zentist-autotests check . --select F401
+
+      - name: Run tests in Docker
+        env:
+          BASE_URL: ${{ vars.BASE_URL || 'https://the-internet.herokuapp.com' }}
+          LOGIN: ${{ secrets.LOGIN }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          HEADLESS: "true"
+        run: |
+          docker run --rm \
+            -e BASE_URL="$BASE_URL" \
+            -e LOGIN="$LOGIN" \
+            -e PASSWORD="$PASSWORD" \
+            -e HEADLESS="$HEADLESS" \
+            -v "${{ github.workspace }}/allure-results:/app/allure-results" \
+            zentist-autotests \
+            pytest --alluredir=allure-results -n auto --browser chromium
+
+      - name: Upload Allure results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results
